@@ -80,9 +80,13 @@ def main():
                 if suffix=='version':assert APP_VERSION in r.stdout
                 else:assert 'daily-mcp-config-override' in r.stdout
             # Verify the no-console launcher path itself with an isolated app startup.
+            launcher_env = dict(env)
+            # Windows offscreen QPA can omit glyph painting even when font
+            # metrics succeed. Exercise the native window/font backend.
+            launcher_env.pop('QT_QPA_PLATFORM', None)
             for attempt in range(2):
                 screenshot=work/(label+'-launcher'+('-reopen' if attempt else '')+'.png')
-                command([str(root/(SLUG+'.exe')),'--data-dir',str(temporary/'学习与工作 🌀'),'--screenshot',str(screenshot)],cwd=temporary,env=env,timeout=60)
+                command([str(root/(SLUG+'.exe')),'--data-dir',str(temporary/'学习与工作 🌀'),'--screenshot',str(screenshot)],cwd=temporary,env=launcher_env,timeout=60)
                 assert screenshot.is_file() and screenshot.stat().st_size>1000
     probe(bundle,'frozen')
     with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
