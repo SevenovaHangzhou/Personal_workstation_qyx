@@ -16,4 +16,4 @@
 
 数据仍分别保存在 `Sevenova/OrbitWork` 与 `Sevenova/Luma`，切换源码分支不迁移或清空应用数据。
 
-评估开发入口默认使用 `Sevenova/OrbitEvaluator`，关闭正式 OTA 自动检查与退出切换。显式指定 `--data-dir` 才使用选定工作空间；不要在该空间已有实例运行时启动。0.10.1 起随正式 Release 附带独立管理员安装包，manifest 中记录本分支固定提交；当前手动更新，不进入工作版 OTA。
+评估开发入口默认使用 `Sevenova/OrbitEvaluator`。显式指定 `--data-dir` 才使用选定工作空间；不要在该空间已有实例运行时启动。Windows 管理员版从 0.10.6 起使用独立 `evaluator-vX.Y.Z` OTA 通道；标签触发 `evaluator-windows.yml` 的原生回归、安装／重装／卸载与完整 OTA 验证，再发布安装包。该发布使用 `--latest=false`，不会替换员工版和知序版的 Latest。Linux 管理员版仍手动更新，双方均不接收工作版 OTA。0.10.5 及更早的管理员版须先手动升级一次。

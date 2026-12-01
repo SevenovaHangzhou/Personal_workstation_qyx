@@ -5,7 +5,8 @@ import sys
 
 os.environ['ORBIT_APP_PROFILE'] = 'work'
 os.environ['ORBIT_EVALUATOR_BUILD'] = '1'
-os.environ['ORBIT_SKIP_OTA'] = '1'
+if os.name != 'nt':
+    os.environ['ORBIT_SKIP_OTA'] = '1'
 
 if __name__ == '__main__':
     arguments = sys.argv[1:]

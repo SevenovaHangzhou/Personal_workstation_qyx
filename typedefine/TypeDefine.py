@@ -1,4 +1,4 @@
-APP_VERSION = "0.10.5"
+APP_VERSION = "0.10.6"
 CONTEXT_GROUP = "momo"
 CTX_DATA_PATH = "data_path"
 CTX_REVISION = "task_revision"

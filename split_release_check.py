@@ -55,6 +55,8 @@ def run_checks(app,window_factory,graph_port=None):
                 if os.environ.get('ORBIT_EVALUATOR_BUILD')=='1':
                     from evaluation_ui import EvaluationDialog
                     evaluation_panel=EvaluationDialog(window)
+                    from PyQt5.QtWidgets import QPushButton
+                    assert any(button.text()=='应用更新' for button in evaluation_panel.findChildren(QPushButton))
                     assert [evaluation_panel.tabs.tabText(i) for i in range(evaluation_panel.tabs.count())]==['工作概览','日志与资料','人员与连接']
                     assert evaluation_panel.tabs.currentWidget() is evaluation_panel.overview_panel
                     evaluation_panel.open_progress_question()
@@ -65,7 +67,7 @@ def run_checks(app,window_factory,graph_port=None):
                     wire=ShareServer(Path(directory)/'wire-probe',str(uuid.uuid4()),'隔离自检',lambda:[])
                     wire._certificate()
                     assert not runtime.update_service.auto_tick
-                    manager_checks=['manager-overview','manager-progress-questions']
+                    manager_checks=['manager-overview','manager-progress-questions','manager-update-entry']
             else:
                 assert runtime.daily is None and runtime.station is None and runtime.codex is None
                 assert not names.intersection({'/LinearService','/CodexService','/DailyService','/GitService','/EvaluationService'})

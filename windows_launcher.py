@@ -7,9 +7,7 @@ import subprocess
 import sys
 import tempfile
 from app_profile import PROFILE
-EVALUATOR=os.environ.get('ORBIT_EVALUATOR_BUILD')=='1'
-SLUG='orbit-evaluator' if EVALUATOR else PROFILE.slug
-DATA_NAME='OrbitEvaluator' if EVALUATOR else PROFILE.data_name
+from update_channel import EVALUATOR, SLUG, DATA_NAME, APP_ID
 
 VERSION_RE=re.compile(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z')
 
@@ -35,7 +33,7 @@ def _launch():
                 path=updates/'releases'/candidate
                 if version(candidate)>version(current) and not path.is_symlink() and path.is_dir():
                     stamp=json.loads((path/'ota-install.json').read_text(encoding='utf-8'))
-                    if stamp.get('app_id')==PROFILE.app_id and stamp['version']==candidate and (path/(SLUG+'-bin.exe')).is_file():target=path
+                    if isinstance(stamp,dict) and stamp.get('app_id')==APP_ID and stamp.get('version')==candidate and (path/(SLUG+'-bin.exe')).is_file():target=path
         except (OSError,ValueError,KeyError):pass
     logs=home/'Sevenova'/DATA_NAME/'logs';logs.mkdir(parents=True,exist_ok=True)
     env=dict(os.environ);env['ORBIT_SKIP_OTA']='1';marker=None
@@ -45,12 +43,17 @@ def _launch():
         env['ORBIT_OTA_HEALTH_FILE']=str(marker)
     try:
         with (logs/'startup.log').open('ab') as stream:
-            result=subprocess.run([str(target/(SLUG+'-bin.exe')),*args],env=env,stdout=stream,stderr=stream,
-                                  creationflags=subprocess.CREATE_NO_WINDOW)
+            try:
+                result=subprocess.run([str(target/(SLUG+'-bin.exe')),*args],env=env,stdout=stream,stderr=stream,
+                                      creationflags=subprocess.CREATE_NO_WINDOW)
+            except OSError:
+                if target==base:raise
+                result=subprocess.CompletedProcess([],1)
             if target!=base and result.returncode not in (0,75) and not marker.read_text(encoding='utf-8').strip():
                 (updates/'failed-version').write_text(candidate+'\n',encoding='utf-8')
                 try:(updates/'current-version').unlink()
                 except FileNotFoundError:pass
+                env.pop('ORBIT_OTA_HEALTH_FILE',None)
                 result=subprocess.run([str(base/(SLUG+'-bin.exe')),*args],env=env,stdout=stream,stderr=stream,
                                       creationflags=subprocess.CREATE_NO_WINDOW)
             return result.returncode

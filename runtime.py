@@ -95,7 +95,8 @@ class MomoRuntime:
                     raise RuntimeError("学习服务启动失败")
                 self.boot.registered.append("/LearningService")
             from services.UpdateService import UpdateService
-            self.update_service = UpdateService(api.server(), self.path.parent/'updates', self.boot.auto_tick and os.environ.get('ORBIT_EVALUATOR_BUILD')!='1')
+            from update_channel import ota_supported
+            self.update_service = UpdateService(api.server(), self.path.parent/'updates', self.boot.auto_tick and ota_supported())
             if api.add_service(self.update_service, '/UpdateService') != 0:
                 raise RuntimeError('更新服务启动失败')
             self.boot.registered.append('/UpdateService')
@@ -191,7 +192,8 @@ class MomoRuntime:
             attempt("Context 清理失败", destroy)
         if self.boot.registered or self.boot.context_keys:
             raise RuntimeError("星序清理待重试："+"; ".join(errors))
-        if apply_update and self.update_service and not errors and os.environ.get('ORBIT_EVALUATOR_BUILD')!='1':
+        from update_channel import ota_supported
+        if apply_update and self.update_service and not errors and ota_supported():
             attempt("更新尚未切换", self.update_service.activate)
         if self._data_lock:
             self._data_lock.close()

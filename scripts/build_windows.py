@@ -112,8 +112,13 @@ def main():
     revision=command(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True,text=True).stdout.strip()
     manifest=dict(app_id=PROFILE.app_id,product=PROFILE.product,version=APP_VERSION,platform='windows-x86_64',minimum_windows='10',source_commit=revision,built_at=datetime.now(timezone.utc).isoformat(),
         python=platform.python_version(),runtime_packages={name:metadata.version(name) for name in ('PyQt5','PyQt5-Qt5','PyQt5-sip','readerwriterlock','starlette','tzdata','Send2Trash','pyinstaller')},artifacts=artifacts,verification=['Windows native tests','frozen self-test + graph','portable self-test + graph','installer install/reinstall/uninstall + self-test + graph','frozen UTF-8 mode independent of PYTHONUTF8','Chinese install/data paths + launcher reopen screenshots'],user_data_included=False,codex_credentials_included=False)
+    sums=''.join(f'{row["sha256"]}  {row["file"]}\n' for row in artifacts)
+    if SLUG == 'orbit-evaluator':
+        from evaluator_ota_probe import verify_evaluator_ota
+        verify_evaluator_ota(bundle, archive, manifest, sums, work)
+        manifest['verification'].append('Windows evaluator OTA staging/activation/rollback + data preservation')
     (output/MANIFEST).write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    (output/SUMS).write_text(''.join(f'{row["sha256"]}  {row["file"]}\n' for row in artifacts),encoding='utf-8')
+    (output/SUMS).write_text(sums,encoding='utf-8')
     print(json.dumps(manifest,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':

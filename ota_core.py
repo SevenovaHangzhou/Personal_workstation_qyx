@@ -19,7 +19,7 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 from process_environment import system_environment
 
 from app_profile import PROFILE
-SLUG=PROFILE.slug
+from update_channel import EVALUATOR, SLUG, APP_ID
 REPOSITORY = 'SevenovaHangzhou/Personal_workstation_qyx'
 API = 'https://api.github.com/repos/'+REPOSITORY
 VERSION = r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
@@ -31,6 +31,19 @@ def version_tuple(value):
     if not isinstance(value, str) or len(value)>40 or not re.fullmatch('v?'+VERSION, value):
         raise ValueError('更新版本必须采用 x.y.z 正式版本号')
     return tuple(int(part) for part in value.removeprefix('v').split('.'))
+
+
+def release_version(tag):
+    if EVALUATOR:
+        if not isinstance(tag, str) or not tag.startswith('evaluator-v'):
+            raise ValueError('只接受管理员版独立更新通道的正式版本')
+        value = tag.removeprefix('evaluator-v')
+        if not re.fullmatch(VERSION, value):
+            raise ValueError('管理员更新版本必须采用 evaluator-vX.Y.Z 正式版本号')
+    else:
+        value = tag
+    version_tuple(value)
+    return value.removeprefix('v')
 
 
 def atomic_text(path, text):
@@ -99,7 +112,28 @@ class GitHubSource:
         return json.loads(data)
 
     def latest(self):
-        return self.metadata(API+'/releases/latest')
+        if not EVALUATOR:
+            return self.metadata(API+'/releases/latest')
+        # Evaluator releases are deliberately not the repository's Latest.
+        # Search recent releases without ever falling back to an employee build.
+        for page in range(1, 11):
+            rows = self.metadata(API+f'/releases?per_page=10&page={page}')
+            if not isinstance(rows, list):
+                raise ValueError('GitHub 返回的管理员版本列表无效')
+            candidates = []
+            for row in rows:
+                if not isinstance(row, dict) or row.get('draft') is not False or row.get('prerelease') is not False:
+                    continue
+                try:
+                    release_version(row.get('tag_name'))
+                except ValueError:
+                    continue
+                candidates.append(row)
+            if candidates:
+                return max(candidates, key=lambda row: version_tuple(release_version(row['tag_name'])))
+            if len(rows) < 10:
+                break
+        raise ValueError('尚未找到管理员版正式更新，请稍后重试')
 
     def asset(self, row, destination, event, progress):
         cancelled(event)
@@ -117,6 +151,10 @@ class GitHubSource:
 
 
 def package_names(version):
+    if EVALUATOR:
+        if platform.system() != 'Windows':
+            raise ValueError('管理员版自动更新目前仅支持 Windows')
+        return 'evaluator-windows-manifest.json', 'EVALUATOR-WINDOWS-SHA256SUMS', f'{SLUG}-{version}-windows-x86_64.zip'
     if platform.system()=='Windows':return ('luma-windows-manifest.json' if SLUG=='luma' else 'windows-manifest.json'),('LUMA-WINDOWS-SHA256SUMS' if SLUG=='luma' else 'WINDOWS-SHA256SUMS'),f'{SLUG}-{version}-windows-x86_64.zip'
     return ('luma-manifest.json' if SLUG=='luma' else 'manifest.json'),('LUMA-SHA256SUMS' if SLUG=='luma' else 'SHA256SUMS'),f'{SLUG}-{version}-linux-x86_64.tar.gz'
 
@@ -124,7 +162,7 @@ def package_names(version):
 def release_assets(release):
     if not isinstance(release,dict) or release.get('draft') is not False or release.get('prerelease') is not False:
         raise ValueError('只接受已正式发布的稳定版本')
-    version_tuple(release.get('tag_name')); version=release['tag_name'].removeprefix('v')
+    version=release_version(release.get('tag_name'))
     if release.get('html_url')!='https://github.com/'+REPOSITORY+'/releases/tag/'+release['tag_name']:
         raise ValueError('发布来源与指定仓库不一致')
     assets = release.get('assets')
@@ -148,8 +186,10 @@ def validate_manifest(manifest, sums, version, asset):
     expected='windows-x86_64' if platform.system()=='Windows' else 'linux-x86_64'
     if not isinstance(manifest,dict) or manifest.get('version')!=version or manifest.get('platform')!=expected:
         raise ValueError('更新清单的版本或平台不匹配')
-    if PROFILE.key!='combined' and manifest.get('app_id')!=PROFILE.app_id:
+    if (EVALUATOR or PROFILE.key!='combined') and manifest.get('app_id')!=(APP_ID if EVALUATOR else PROFILE.app_id):
         raise ValueError('更新包属于另一个应用，已停止安装')
+    if EVALUATOR and manifest.get('product') != 'evaluator':
+        raise ValueError('更新包不是管理员版，已停止安装')
     if platform.system()=='Windows':
         if platform.machine().lower() not in ('amd64','x86_64') or manifest.get('minimum_windows')!='10':raise ValueError('更新包需要 Windows 10/11 x64')
     else:
@@ -243,7 +283,7 @@ def stage_release(folder, release, event, progress, source=None):
         probe_home=temporary/'probe';probe_home.mkdir()
         probe(root/(SLUG+'-bin.exe' if platform.system()=='Windows' else SLUG+'-bin'),version,probe_home,event);cancelled(event)
         stamp=dict(version=version,sha256=package['digest'][7:])
-        if PROFILE.key!='combined': stamp['app_id']=PROFILE.app_id
+        if EVALUATOR or PROFILE.key!='combined': stamp['app_id']=APP_ID if EVALUATOR else PROFILE.app_id
         atomic_text(root/'ota-install.json',json.dumps(stamp))
         target=folder/'releases'/version
         target.parent.mkdir(exist_ok=True,mode=0o700)

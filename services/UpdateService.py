@@ -6,7 +6,8 @@ import json
 import os
 from pathlib import Path
 import threading
-from ota_core import GitHubSource, atomic_text, cancelled, stage_release, version_tuple, REPOSITORY
+from ota_core import GitHubSource, atomic_text, cancelled, stage_release, version_tuple, release_version, REPOSITORY
+from update_channel import EVALUATOR, APP_ID
 from services.base import MomoService, ok, require
 from typedefine.TypeDefine import APP_VERSION
 
@@ -27,6 +28,8 @@ class UpdateService(MomoService):
                 if type(saved.get('enabled')) is bool:self.state['enabled']=saved['enabled']
                 if isinstance(saved.get('last_checked'),str):self.state['last_checked']=saved['last_checked']
                 ready=saved.get('ready')
+                if EVALUATOR and isinstance(ready,dict) and ready.get('app_id')!=APP_ID:
+                    raise ValueError('更新缓存不属于管理员版')
                 if isinstance(ready,dict) and version_tuple(ready.get('version'))>version_tuple(current):
                     stamp=self.folder/'releases'/ready['version']/'ota-install.json'
                     if not stamp.is_symlink() and json.loads(stamp.read_text(encoding='utf-8'))==ready:
@@ -98,7 +101,7 @@ class UpdateService(MomoService):
             release=self.source.latest();cancelled(self.cancel)
             require(isinstance(release,dict),'GitHub 返回的版本信息无效')
             require(release.get('draft') is False and release.get('prerelease') is False,'忽略草稿与预发布版本')
-            latest=version_tuple(release.get('tag_name')); version=release['tag_name'].removeprefix('v')
+            version=release_version(release.get('tag_name')); latest=version_tuple(version)
             failed=self.folder/'failed-version'
             if self.automatic and failed.is_file() and failed.read_text(encoding='utf-8').strip()==version:
                 raise ValueError('此版本上次启动失败，已停止自动重试；可手动检查更新')
@@ -113,6 +116,7 @@ class UpdateService(MomoService):
                 if ready and latest<=version_tuple(ready['version']):
                     self.state.update(status='ready',message='已准备更新，完整退出后切换');self.persist();return
             ready=self.stager(self.folder,release,self.cancel,self.progress,self.source)
+            require(not EVALUATOR or ready.get('app_id')==APP_ID,'更新缓存不属于管理员版')
             cancelled(self.cancel)
             with self.lock:
                 cancelled(self.cancel)
@@ -148,6 +152,7 @@ class UpdateService(MomoService):
         with self.lock:
             ready=self.state.get('ready')
             if not ready or version_tuple(ready['version'])<=version_tuple(self.current):return
+            require(not EVALUATOR or ready.get('app_id')==APP_ID,'更新缓存不属于管理员版')
             target=self.folder/'releases'/ready['version']
             require(not target.is_symlink() and json.loads((target/'ota-install.json').read_text(encoding='utf-8'))==ready,'更新目录已变化，未切换版本')
             atomic_text(self.folder/'previous-version',self.current+'\n')

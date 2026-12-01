@@ -229,6 +229,8 @@ class EvaluationDialog(QDialog):
             self.display.changed.connect(self.sync_font_size)
         else:
             self.font_size.hide()
+        if callable(getattr(owner, 'open_updates', None)):
+            row.addWidget(action('应用更新', owner.open_updates))
         row.addWidget(action('关闭', self.close))
         layout.addLayout(row)
         self.timer = QTimer(self)
