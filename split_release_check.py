@@ -7,6 +7,8 @@ from app_profile import PROFILE
 from framework import api
 from runtime import MomoRuntime
 from model import make_task
+from typedefine.TypeDefine import APP_VERSION
+from update_channel import APP_ID, EVALUATOR
 
 def check_persisted_text(path):
     title='隔离持久化检查 · 中文与符号 🌀'
@@ -103,7 +105,7 @@ def run_checks(app,window_factory,graph_port=None):
                         assert registered==names
                         assert observed['edges']==before['edges']
                 graph_checks=['graph-product-inventory','graph-http-assets','graph-query-does-not-pollute']
-            print(json.dumps({'product' :PROFILE.key,'app_id':PROFILE.app_id,'checks':['product-services','task-DAG','native-window','daily-mcp-config-override','utf8-state-reopen']+(['course-14-chapters'] if runtime.learning else [])+graph_checks+manager_checks,'network':False,'model_called':False}))
+            print(json.dumps({'product':'evaluator' if EVALUATOR else PROFILE.key,'app_id':APP_ID,'app_version':APP_VERSION,'checks':['product-services','task-DAG','native-window','daily-mcp-config-override','utf8-state-reopen']+(['course-14-chapters'] if runtime.learning else [])+graph_checks+manager_checks,'network':False,'model_called':False}))
             return 0
         finally:
             if evaluation_panel:evaluation_panel.close();evaluation_panel.deleteLater()

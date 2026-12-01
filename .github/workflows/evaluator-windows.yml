@@ -100,3 +100,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Never replace the employee applications' repository-wide Latest release.
         run: gh release create "$RELEASE_TAG" artifacts/* --verify-tag --latest=false --title "星序管理员 Windows ${RELEASE_TAG#evaluator-v}" --notes-file "release/evaluator/${RELEASE_TAG#evaluator-v}/RELEASE_NOTES.md"
+      - name: Verify live OTA discovery and published checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORBIT_APP_PROFILE: work
+          ORBIT_EVALUATOR_BUILD: '1'
+        run: |
+          python - <<'PY'
+          import json, os, tempfile, threading, time
+          from pathlib import Path
+          from unittest.mock import patch
+          from ota_core import API, GitHubSource, package_names, release_assets, validate_manifest
+          from typedefine.TypeDefine import APP_VERSION
+          source = GitHubSource()
+          source.token = os.environ['GH_TOKEN']
+          with patch('ota_core.platform.system', return_value='Windows'), patch('ota_core.platform.machine', return_value='AMD64'):
+              for attempt in range(3):
+                  try:
+                      release = source.latest()
+                      version, assets = release_assets(release)
+                      assert version == APP_VERSION
+                      break
+                  except (ValueError, AssertionError):
+                      if attempt == 2: raise
+                      time.sleep(5)
+              manifest_name, sums_name, package_name = package_names(version)
+              with tempfile.TemporaryDirectory() as temporary:
+                  root = Path(temporary)
+                  for name in (manifest_name, sums_name):
+                      source.asset(assets[name], root/name, threading.Event(), lambda *_: None)
+                  validate_manifest(json.loads((root/manifest_name).read_text()), (root/sums_name).read_text(), version, assets[package_name])
+          assert not source.metadata(API+'/releases/latest')['tag_name'].startswith('evaluator-v')
+          print('Verified administrator OTA feed, published checksums and employee channel isolation.')
+          PY

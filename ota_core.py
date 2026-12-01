@@ -261,7 +261,8 @@ def probe(binary, version, folder, event):
             for line in text.splitlines():
                 try:rows.append(json.loads(line))
                 except ValueError:pass
-            if not any(isinstance(r,dict) and r.get('app_version')==version and r.get('model_called') is False for r in rows):
+            if not any(isinstance(r,dict) and r.get('app_version')==version and r.get('model_called') is False
+                       and (not EVALUATOR or r.get('app_id')==APP_ID and r.get('product')=='evaluator') for r in rows):
                 raise ValueError('更新包未返回有效的离线自检结果')
 
 

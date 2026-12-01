@@ -124,6 +124,21 @@ class EvaluatorChannelTests(unittest.TestCase):
                 ota_core.stage_release(Path(temporary), release, threading.Event(), lambda *_: None, source)
             self.assertFalse((Path(temporary)/'releases'/FUTURE).exists())
 
+    def test_binary_selftest_must_identify_the_manager_product_and_version(self):
+        report = dict(app_version=FUTURE, app_id=APP_ID, product='evaluator', model_called=False)
+        for changes in ({}, {'app_id':'com.sevenova.Orbit'}, {'product':'work'}, {'app_version':None}):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as temporary:
+                def popen(command, **options):
+                    text = 'EVALUATOR '+FUTURE if command[-1]=='--version' else json.dumps(dict(report, **changes))
+                    options['stdout'].write(text.encode('utf-8'))
+                    return Mock(returncode=0, poll=lambda:0)
+                with patch('ota_core.subprocess.Popen', side_effect=popen):
+                    if changes:
+                        with self.assertRaisesRegex(ValueError, '自检结果'):
+                            ota_core.probe(Path('fixture.exe'), FUTURE, Path(temporary), threading.Event())
+                    else:
+                        ota_core.probe(Path('fixture.exe'), FUTURE, Path(temporary), threading.Event())
+
 
 class EvaluatorServiceTests(unittest.TestCase):
     def setUp(self):

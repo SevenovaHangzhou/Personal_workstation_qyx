@@ -48,7 +48,11 @@ def verify_evaluator_ota(bundle, archive, manifest, sums, work):
             runtime.updates.check()
             service.worker.join(120)
             assert not service.worker.is_alive(), 'OTA preparation timed out'
-            assert service.state['status'] == 'ready', 'OTA preparation failed'
+            if service.state['status'] != 'ready':
+                # This isolated probe uses only the fixed local fixture release.
+                # Publish its updater diagnostic, never captured application logs.
+                print('::error title=Windows evaluator OTA::'+service.state['message'], flush=True)
+                raise AssertionError('OTA preparation failed')
             assert service.state['ready']['app_id'] == 'com.sevenova.OrbitEvaluator'
             assert not (data/'updates/current-version').exists()
         except Exception:

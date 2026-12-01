@@ -55,6 +55,9 @@ class EvaluatorPackagingTests(unittest.TestCase):
             self.assertIn('manager-overview',result.stdout)
             self.assertIn('manager-progress-questions',result.stdout)
             self.assertIn('"model_called": false',result.stdout)
+            reports=[json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
+            self.assertTrue(any(report.get('app_version')==APP_VERSION and report.get('app_id')=='com.sevenova.OrbitEvaluator'
+                and report.get('product')=='evaluator' and report.get('model_called') is False for report in reports))
             self.assertFalse(list(Path(temporary).rglob('tasks.json')))
 
     def test_evaluator_zip_has_explicit_identity_and_preserves_path_guards(self):
