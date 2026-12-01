@@ -255,11 +255,14 @@ class EvaluatorBootstrapTests(unittest.TestCase):
                 stack.enter_context(patch('windows_launcher.subprocess.run', side_effect=run))
                 result = windows_launcher._launch()
                 self.assertEqual(result, int(mode=='healthy-error'))
-                self.assertEqual(Path(calls[0][0]).parent, base if mode in ('wrong-app', 'bad-stamp') else overlay)
+                # Windows temp paths can use RUNNER~1 while the bootstrap resolves
+                # the same directory to its full name. Compare canonical paths.
+                expected = base if mode in ('wrong-app', 'bad-stamp') else overlay
+                self.assertEqual(Path(calls[0][0]).parent.resolve(), expected.resolve())
                 rollback = mode in ('failure', 'spawn-error')
                 self.assertEqual(len(calls), 2 if rollback else 1)
                 self.assertEqual(pointer.exists(), not rollback)
                 if rollback:
-                    self.assertEqual(Path(calls[1][0]).parent, base)
+                    self.assertEqual(Path(calls[1][0]).parent.resolve(), base.resolve())
                     self.assertEqual((updates/'failed-version').read_text().strip(), FUTURE)
                 self.assertFalse(list(updates.glob('launch-health.*')))

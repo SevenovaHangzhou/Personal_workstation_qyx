@@ -76,6 +76,9 @@ class Result(unittest.TextTestResult):
         status(test=test.id(),phase='failed')
     def addFailure(self,test,error):super().addFailure(test,error);self.report(test,error)
     def addError(self,test,error):super().addError(test,error);self.report(test,error)
+    def addSubTest(self,test,subtest,error):
+        super().addSubTest(test,subtest,error)
+        if error is not None:self.report(test,error)
 
 module=os.environ['ORBIT_NATIVE_TEST_MODULE'];assert module.split('.')[0] in NAMES
 names=[module]
